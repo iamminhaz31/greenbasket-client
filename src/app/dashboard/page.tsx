@@ -2,6 +2,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import LogoutButton from "@/components/LogoutButton";
+import ApiCheck from "@/components/ApiCheck";
 
 export default async function DashboardPage() {
   const session = await auth.api.getSession({ headers: await headers() });
@@ -14,7 +15,7 @@ export default async function DashboardPage() {
   const { user } = session;
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-green-50 px-5">
+    <main className="flex min-h-screen items-center justify-center bg-green-50 px-5 py-10">
       <div className="w-full max-w-md rounded-2xl bg-white p-8 text-center shadow">
         {user.image && (
           // eslint-disable-next-line @next/next/no-img-element
@@ -33,6 +34,7 @@ export default async function DashboardPage() {
         <p className="mt-6 text-sm text-gray-500">
           Temporary dashboard. The real dashboards will be built in later steps.
         </p>
+        <ApiCheck />
         <div className="mt-6">
           <LogoutButton />
         </div>
