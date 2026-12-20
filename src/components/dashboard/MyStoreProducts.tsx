@@ -242,7 +242,7 @@ export default function MyStoreProducts() {
           }`}
         >
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[720px] text-left text-sm">
+            <table className="w-full min-w-180 text-left text-sm">
               <thead className="bg-green-50 text-xs uppercase tracking-wide text-green-900">
                 <tr>
                   <th className="px-4 py-3 font-semibold">Product</th>
@@ -327,7 +327,7 @@ export default function MyStoreProducts() {
       {/* Delete confirmation */}
       {deleteTarget && (
         <div
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4"
+          className="fixed inset-0 z-60 flex items-center justify-center bg-black/50 p-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="delete-title"

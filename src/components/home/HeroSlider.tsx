@@ -91,7 +91,7 @@ export default function HeroSlider() {
 
   return (
     <section
-      className="relative h-[540px] overflow-hidden md:h-[580px]"
+      className="relative h-135 overflow-hidden md:h-145"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       aria-roledescription="carousel"
@@ -100,7 +100,7 @@ export default function HeroSlider() {
       <AnimatePresence initial={false}>
         <motion.div
           key={slide.id}
-          className={`absolute inset-0 bg-gradient-to-br ${slide.gradient}`}
+          className={`absolute inset-0 bg-linear-to-br ${slide.gradient}`}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -158,7 +158,7 @@ export default function HeroSlider() {
                 <motion.div
                   key={i}
                   variants={item}
-                  className={`flex aspect-[4/3] items-center justify-center rounded-3xl border border-white/20 bg-white/10 backdrop-blur-sm ${
+                  className={`flex aspect-4/3 items-center justify-center rounded-3xl border border-white/20 bg-white/10 backdrop-blur-sm ${
                     i % 2 === 1 ? "translate-y-6" : ""
                   }`}
                 >
