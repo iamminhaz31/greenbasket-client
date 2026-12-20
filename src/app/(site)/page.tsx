@@ -1,5 +1,7 @@
 import HeroSlider from "@/components/home/HeroSlider";
 import Categories from "@/components/home/Categories";
+import FeaturedProducts from "@/components/home/FeaturedProducts";
+import SpecialOffers from "@/components/home/SpecialOffers";
 import HowItWorks from "@/components/home/HowItWorks";
 import WhyChoose from "@/components/home/WhyChoose";
 import SellerCta from "@/components/home/SellerCta";
@@ -9,7 +11,8 @@ export default function HomePage() {
     <>
       <HeroSlider />
       <Categories />
-      {/* Featured Products and Special Offers sections are added after the products API is ready */}
+      <FeaturedProducts />
+      <SpecialOffers />
       <HowItWorks />
       <WhyChoose />
       <SellerCta />
