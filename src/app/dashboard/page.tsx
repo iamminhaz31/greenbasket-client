@@ -1,44 +1,94 @@
-import { headers } from "next/headers";
-import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth";
-import LogoutButton from "@/components/LogoutButton";
-import ApiCheck from "@/components/ApiCheck";
+import Link from "next/link";
+import {
+  ArrowRight,
+  PackagePlus,
+  Settings,
+  ShoppingBag,
+  Store,
+  type LucideIcon,
+} from "lucide-react";
+import { requireUser } from "@/lib/session";
+import { getRoleLabel } from "@/lib/roles";
+import PageHeader from "@/components/dashboard/PageHeader";
+
+type QuickAction = {
+  href: string;
+  title: string;
+  text: string;
+  icon: LucideIcon;
+};
+
+const actionsByRole: Record<string, QuickAction[]> = {
+  manager: [
+    {
+      href: "/dashboard/add-product",
+      title: "Add a Product",
+      text: "List a new grocery item with a photo, price and stock.",
+      icon: PackagePlus,
+    },
+    {
+      href: "/dashboard/my-store",
+      title: "My Store",
+      text: "See, edit or remove the products of your store.",
+      icon: Store,
+    },
+    {
+      href: "/dashboard/store-settings",
+      title: "Store Settings",
+      text: "Update your store name, address and contact number.",
+      icon: Settings,
+    },
+  ],
+  customer: [
+    {
+      href: "/shop",
+      title: "Start Shopping",
+      text: "Browse fresh groceries from local stores.",
+      icon: ShoppingBag,
+    },
+  ],
+  admin: [
+    {
+      href: "/shop",
+      title: "View the Shop",
+      text: "See the store front exactly as customers see it.",
+      icon: ShoppingBag,
+    },
+  ],
+};
 
 export default async function DashboardPage() {
-  const session = await auth.api.getSession({ headers: await headers() });
-
-  // Not logged in: go to login and come back here afterwards
-  if (!session) {
-    redirect("/login?callbackUrl=/dashboard");
-  }
-
-  const { user } = session;
+  const user = await requireUser("/dashboard");
+  const role = String(user.role ?? "customer");
+  const actions = actionsByRole[role] ?? actionsByRole.customer;
+  const firstName = user.name.split(" ")[0];
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-green-50 px-5 py-10">
-      <div className="w-full max-w-md rounded-2xl bg-white p-8 text-center shadow">
-        {user.image && (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={user.image}
-            alt={user.name}
-            referrerPolicy="no-referrer"
-            className="mx-auto h-20 w-20 rounded-full object-cover"
-          />
-        )}
-        <h1 className="mt-4 text-2xl font-bold text-gray-900">{user.name}</h1>
-        <p className="text-sm text-gray-600">{user.email}</p>
-        <p className="mt-3 inline-block rounded-full bg-green-100 px-3 py-1 text-xs font-semibold capitalize text-green-800">
-          Role: {user.role}
-        </p>
-        <p className="mt-6 text-sm text-gray-500">
-          Temporary dashboard. The real dashboards will be built in later steps.
-        </p>
-        <ApiCheck />
-        <div className="mt-6">
-          <LogoutButton />
-        </div>
+    <>
+      <PageHeader
+        title={`Welcome back, ${firstName}`}
+        subtitle={`You are signed in as ${getRoleLabel(role)}.`}
+      />
+
+      <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+        {actions.map((action) => (
+          <Link
+            key={action.href}
+            href={action.href}
+            className="group flex flex-col rounded-2xl border border-green-100 bg-white p-6 transition hover:-translate-y-1 hover:border-green-300 hover:shadow-lg"
+          >
+            <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-green-700 text-white">
+              <action.icon className="h-6 w-6" />
+            </span>
+            <h2 className="mt-4 text-lg font-bold text-gray-900">{action.title}</h2>
+            <p className="mt-1 flex-1 text-sm text-gray-600">{action.text}</p>
+            <span className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-green-700">
+              Open
+              <ArrowRight className="h-4 w-4 transition group-hover:translate-x-1" />
+            </span>
+          </Link>
+        ))}
       </div>
-    </main>
+    </>
   );
 }
