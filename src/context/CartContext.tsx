@@ -24,11 +24,13 @@ export type CartItem = {
 
 type CartContextValue = {
   items: CartItem[];
+  ready: boolean; // true after the saved cart of the logged-in user is loaded
   count: number;
   total: number;
   addItem: (item: Omit<CartItem, "quantity">, quantity?: number) => void;
   updateQuantity: (productId: string, quantity: number) => void;
   removeItem: (productId: string) => void;
+  applyAvailability: (productId: string, available: number) => void;
   clearCart: () => void;
 };
 
@@ -104,19 +106,36 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     setItems((prev) => prev.filter((i) => i.productId !== productId));
   }, []);
 
+  // Used when the server says a product has less stock than the cart expects
+  const applyAvailability = useCallback((productId: string, available: number) => {
+    setItems((prev) =>
+      available <= 0
+        ? prev.filter((i) => i.productId !== productId)
+        : prev.map((i) =>
+            i.productId === productId
+              ? { ...i, stock: available, quantity: Math.min(i.quantity, available) }
+              : i
+          )
+    );
+  }, []);
+
   const clearCart = useCallback(() => setItems([]), []);
+
+  const ready = Boolean(storageKey) && loadedKey === storageKey;
 
   const value = useMemo<CartContextValue>(
     () => ({
       items,
+      ready,
       count: items.reduce((sum, i) => sum + i.quantity, 0),
       total: items.reduce((sum, i) => sum + i.price * i.quantity, 0),
       addItem,
       updateQuantity,
       removeItem,
+      applyAvailability,
       clearCart,
     }),
-    [items, addItem, updateQuantity, removeItem, clearCart]
+    [items, ready, addItem, updateQuantity, removeItem, applyAvailability, clearCart]
   );
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
