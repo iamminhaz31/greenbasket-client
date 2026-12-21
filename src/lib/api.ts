@@ -5,12 +5,19 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "";
 export class ApiError extends Error {
   status: number;
   errors?: Record<string, string>;
+  details?: unknown;
 
-  constructor(message: string, status: number, errors?: Record<string, string>) {
+  constructor(
+    message: string,
+    status: number,
+    errors?: Record<string, string>,
+    details?: unknown
+  ) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.errors = errors;
+    this.details = details;
   }
 }
 
@@ -45,7 +52,9 @@ export async function apiFetch<T>(path: string, options: ApiOptions = {}): Promi
       body: body !== undefined ? JSON.stringify(body) : undefined,
       signal,
     });
-  } catch {
+  } catch (error) {
+    // A cancelled request is not an error the user should see
+    if (error instanceof DOMException && error.name === "AbortError") throw error;
     throw new ApiError(
       "Could not reach the server. Please check your internet connection.",
       0
@@ -58,7 +67,8 @@ export async function apiFetch<T>(path: string, options: ApiOptions = {}): Promi
     throw new ApiError(
       data?.message || "Something went wrong. Please try again.",
       response.status,
-      data?.errors
+      data?.errors,
+      data
     );
   }
 
