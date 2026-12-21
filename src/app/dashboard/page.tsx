@@ -1,10 +1,15 @@
 import Link from "next/link";
 import {
   ArrowRight,
+  ClipboardList,
   PackagePlus,
+  Receipt,
   Settings,
   ShoppingBag,
+  ShoppingCart,
   Store,
+  User,
+  Users,
   type LucideIcon,
 } from "lucide-react";
 import { requireUser } from "@/lib/session";
@@ -18,7 +23,35 @@ type QuickAction = {
   icon: LucideIcon;
 };
 
+const profileAction: QuickAction = {
+  href: "/dashboard/profile",
+  title: "My Profile",
+  text: "Update your name, photo, phone number and address.",
+  icon: User,
+};
+
 const actionsByRole: Record<string, QuickAction[]> = {
+  admin: [
+    {
+      href: "/dashboard/managers",
+      title: "Manage Store Managers",
+      text: "See every manager and activate or deactivate accounts.",
+      icon: Users,
+    },
+    {
+      href: "/dashboard/transactions",
+      title: "Payment Transactions",
+      text: "Review all payments and filter them by payment status.",
+      icon: Receipt,
+    },
+    {
+      href: "/shop",
+      title: "View the Shop",
+      text: "See the store front exactly as customers see it.",
+      icon: ShoppingBag,
+    },
+    profileAction,
+  ],
   manager: [
     {
       href: "/dashboard/add-product",
@@ -33,11 +66,18 @@ const actionsByRole: Record<string, QuickAction[]> = {
       icon: Store,
     },
     {
+      href: "/dashboard/manage-orders",
+      title: "Manage Orders",
+      text: "Confirm orders and update their delivery status.",
+      icon: ClipboardList,
+    },
+    {
       href: "/dashboard/store-settings",
       title: "Store Settings",
       text: "Update your store name, address and contact number.",
       icon: Settings,
     },
+    profileAction,
   ],
   customer: [
     {
@@ -46,14 +86,19 @@ const actionsByRole: Record<string, QuickAction[]> = {
       text: "Browse fresh groceries from local stores.",
       icon: ShoppingBag,
     },
-  ],
-  admin: [
     {
-      href: "/shop",
-      title: "View the Shop",
-      text: "See the store front exactly as customers see it.",
-      icon: ShoppingBag,
+      href: "/dashboard/cart",
+      title: "My Cart",
+      text: "Review the items you are about to order.",
+      icon: ShoppingCart,
     },
+    {
+      href: "/dashboard/orders",
+      title: "My Orders",
+      text: "Track your orders and see your order history.",
+      icon: ClipboardList,
+    },
+    profileAction,
   ],
 };
 

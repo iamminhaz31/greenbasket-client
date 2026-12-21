@@ -12,9 +12,12 @@ import {
   LogOut,
   Menu,
   PackagePlus,
+  Receipt,
   Settings,
   ShoppingCart,
   Store,
+  User,
+  Users,
   X,
   type LucideIcon,
 } from "lucide-react";
@@ -25,20 +28,30 @@ import Avatar from "@/components/layout/Avatar";
 
 type NavItem = { href: string; label: string; icon: LucideIcon };
 
+const overview: NavItem = { href: "/dashboard", label: "Overview", icon: LayoutDashboard };
+const profile: NavItem = { href: "/dashboard/profile", label: "Profile", icon: User };
+
 // More links are added here as new dashboard pages are built
 const navByRole: Record<string, NavItem[]> = {
-  admin: [{ href: "/dashboard", label: "Overview", icon: LayoutDashboard }],
+  admin: [
+    overview,
+    { href: "/dashboard/managers", label: "Manage Managers", icon: Users },
+    { href: "/dashboard/transactions", label: "Transactions", icon: Receipt },
+    profile,
+  ],
   manager: [
-    { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
+    overview,
     { href: "/dashboard/my-store", label: "My Store", icon: Store },
     { href: "/dashboard/add-product", label: "Add Product", icon: PackagePlus },
     { href: "/dashboard/manage-orders", label: "Manage Orders", icon: ClipboardList },
     { href: "/dashboard/store-settings", label: "Store Settings", icon: Settings },
+    profile,
   ],
   customer: [
-    { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
+    overview,
     { href: "/dashboard/cart", label: "My Cart", icon: ShoppingCart },
     { href: "/dashboard/orders", label: "My Orders", icon: ClipboardList },
+    profile,
   ],
 };
 
