@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 import {
+  ClipboardList,
   Home,
   LayoutDashboard,
   Leaf,
@@ -12,12 +13,14 @@ import {
   Menu,
   PackagePlus,
   Settings,
+  ShoppingCart,
   Store,
   X,
   type LucideIcon,
 } from "lucide-react";
 import { signOut } from "@/lib/auth-client";
 import { getRoleLabel } from "@/lib/roles";
+import { useCart } from "@/context/CartContext";
 import Avatar from "@/components/layout/Avatar";
 
 type NavItem = { href: string; label: string; icon: LucideIcon };
@@ -31,7 +34,11 @@ const navByRole: Record<string, NavItem[]> = {
     { href: "/dashboard/add-product", label: "Add Product", icon: PackagePlus },
     { href: "/dashboard/store-settings", label: "Store Settings", icon: Settings },
   ],
-  customer: [{ href: "/dashboard", label: "Overview", icon: LayoutDashboard }],
+  customer: [
+    { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
+    { href: "/dashboard/cart", label: "My Cart", icon: ShoppingCart },
+    { href: "/dashboard/orders", label: "My Orders", icon: ClipboardList },
+  ],
 };
 
 type DashboardShellProps = {
@@ -42,12 +49,17 @@ type DashboardShellProps = {
 export default function DashboardShell({ user, children }: DashboardShellProps) {
   const pathname = usePathname();
   const router = useRouter();
+  const { count } = useCart();
   const [open, setOpen] = useState(false);
 
   const items = navByRole[user.role] ?? navByRole.customer;
 
-  const isActive = (href: string) =>
-    href === "/dashboard" ? pathname === "/dashboard" : pathname.startsWith(href);
+  const isActive = (href: string) => {
+    if (href === "/dashboard") return pathname === "/dashboard";
+    // The checkout page belongs to "My Cart"
+    if (href === "/dashboard/cart" && pathname.startsWith("/dashboard/checkout")) return true;
+    return pathname.startsWith(href);
+  };
 
   const handleLogout = async () => {
     await signOut({
@@ -124,7 +136,12 @@ export default function DashboardShell({ user, children }: DashboardShellProps) 
               }`}
             >
               <item.icon className="h-5 w-5" />
-              {item.label}
+              <span className="flex-1">{item.label}</span>
+              {item.href === "/dashboard/cart" && count > 0 && (
+                <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-orange-600 px-1.5 text-[11px] font-bold text-white">
+                  {count > 99 ? "99+" : count}
+                </span>
+              )}
             </Link>
           ))}
 
