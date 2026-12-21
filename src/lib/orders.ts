@@ -21,6 +21,24 @@ export const ORDER_STATUS_STYLES: Record<OrderStatus, string> = {
 // A customer can cancel only before the store starts the delivery
 export const CANCELLABLE_STATUSES: OrderStatus[] = ["pending", "confirmed"];
 
+// Which status a store manager can move an order to (same rules as the server)
+export const MANAGER_NEXT_STATUSES: Record<OrderStatus, OrderStatus[]> = {
+  pending: ["confirmed", "cancelled"],
+  confirmed: ["ready_for_delivery", "cancelled"],
+  ready_for_delivery: ["out_for_delivery", "cancelled"],
+  out_for_delivery: ["delivered", "cancelled"],
+  delivered: [],
+  cancelled: [],
+};
+
+// Text of the button that moves an order forward
+export const STATUS_ACTION_LABELS: Partial<Record<OrderStatus, string>> = {
+  confirmed: "Confirm Order",
+  ready_for_delivery: "Mark Ready for Delivery",
+  out_for_delivery: "Mark Out for Delivery",
+  delivered: "Mark as Delivered",
+};
+
 export const PAYMENT_METHOD_LABELS: Record<string, string> = {
   cod: "Cash on Delivery",
   online: "Online Payment",
