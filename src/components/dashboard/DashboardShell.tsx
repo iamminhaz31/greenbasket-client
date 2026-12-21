@@ -32,6 +32,7 @@ const navByRole: Record<string, NavItem[]> = {
     { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
     { href: "/dashboard/my-store", label: "My Store", icon: Store },
     { href: "/dashboard/add-product", label: "Add Product", icon: PackagePlus },
+    { href: "/dashboard/manage-orders", label: "Manage Orders", icon: ClipboardList },
     { href: "/dashboard/store-settings", label: "Store Settings", icon: Settings },
   ],
   customer: [
