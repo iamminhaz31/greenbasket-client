@@ -15,6 +15,9 @@ import {
 import { requireUser } from "@/lib/session";
 import { getRoleLabel } from "@/lib/roles";
 import PageHeader from "@/components/dashboard/PageHeader";
+import AdminOverview from "@/components/dashboard/stats/AdminOverview";
+import ManagerOverview from "@/components/dashboard/stats/ManagerOverview";
+import CustomerOverview from "@/components/dashboard/stats/CustomerOverview";
 
 type QuickAction = {
   href: string;
@@ -115,6 +118,11 @@ export default async function DashboardPage() {
         subtitle={`You are signed in as ${getRoleLabel(role)}.`}
       />
 
+      {role === "admin" && <AdminOverview />}
+      {role === "manager" && <ManagerOverview />}
+      {role !== "admin" && role !== "manager" && <CustomerOverview />}
+
+      <h2 className="mb-4 mt-10 text-lg font-bold text-gray-900">Quick actions</h2>
       <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
         {actions.map((action) => (
           <Link
@@ -125,7 +133,7 @@ export default async function DashboardPage() {
             <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-green-700 text-white">
               <action.icon className="h-6 w-6" />
             </span>
-            <h2 className="mt-4 text-lg font-bold text-gray-900">{action.title}</h2>
+            <h3 className="mt-4 text-lg font-bold text-gray-900">{action.title}</h3>
             <p className="mt-1 flex-1 text-sm text-gray-600">{action.text}</p>
             <span className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-green-700">
               Open
