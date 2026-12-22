@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown, MapPin, Store, XCircle } from "lucide-react";
+import { ChevronDown, MapPin, RotateCcw, Store, XCircle } from "lucide-react";
 import type { Order } from "@/types";
 import { formatDate, formatDateTime, formatPrice } from "@/lib/format";
 import {
@@ -20,6 +20,7 @@ type OrderCardProps = {
 export default function OrderCard({ order, onCancel }: OrderCardProps) {
   const [open, setOpen] = useState(false);
   const canCancel = CANCELLABLE_STATUSES.includes(order.status);
+  const refundPending = order.refundStatus === "pending";
 
   return (
     <article className="overflow-hidden rounded-2xl border border-green-100 bg-white shadow-sm">
@@ -51,6 +52,14 @@ export default function OrderCard({ order, onCancel }: OrderCardProps) {
           <PaymentBadge status={order.paymentStatus} />
         </div>
       </div>
+
+      {refundPending && (
+        <p className="mx-5 mb-4 flex items-start gap-2 rounded-xl bg-amber-50 p-3 text-xs text-amber-900">
+          <RotateCcw className="mt-0.5 h-4 w-4 shrink-0" />
+          This order was cancelled after payment. Your refund of {formatPrice(order.total)} is
+          pending and will be returned to your payment account.
+        </p>
+      )}
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 bg-gray-50/60 px-5 py-3">
         <button
@@ -114,6 +123,11 @@ export default function OrderCard({ order, onCancel }: OrderCardProps) {
               <p className="mt-2 text-sm text-gray-700">
                 {PAYMENT_METHOD_LABELS[order.paymentMethod] ?? order.paymentMethod}
               </p>
+              {order.transactionId && (
+                <p className="mt-0.5 break-all text-xs text-gray-500">
+                  Transaction ID: {order.transactionId}
+                </p>
+              )}
               <dl className="mt-3 space-y-1.5 text-sm">
                 <div className="flex justify-between">
                   <dt className="text-gray-600">Subtotal</dt>
