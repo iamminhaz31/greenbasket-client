@@ -74,6 +74,8 @@ export type Order = {
   paymentMethod: "cod" | "online";
   paymentStatus: "paid" | "unpaid";
   transactionId: string | null;
+  bankTransactionId?: string | null;
+  refundStatus?: "pending" | null;
   status: OrderStatus;
   statusHistory: { status: OrderStatus; at: string }[];
   createdAt: string;
