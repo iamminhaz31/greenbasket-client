@@ -13,6 +13,7 @@ import {
   CreditCard,
   Loader2,
   MapPin,
+  ShieldCheck,
   ShoppingBasket,
   Store,
 } from "lucide-react";
@@ -27,6 +28,7 @@ import ProductImage from "@/components/products/ProductImage";
 
 type AddressErrors = Partial<Record<keyof DeliveryInfo, string>>;
 type QuoteState = { key: string; data: QuoteResult | null; error: string } | null;
+type PaymentMethod = "cod" | "online";
 
 const PHONE_PATTERN = /^(?:\+?88)?01[3-9]\d{8}$/;
 
@@ -62,7 +64,9 @@ export default function CheckoutFlow() {
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState("");
   const [errors, setErrors] = useState<AddressErrors>({});
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("cod");
   const [placing, setPlacing] = useState(false);
+  const [redirecting, setRedirecting] = useState(false);
   const [done, setDone] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const [quoteState, setQuoteState] = useState<QuoteState>(null);
@@ -75,6 +79,18 @@ export default function CheckoutFlow() {
     [items]
   );
   const quoteKey = `${payloadItems.map((i) => `${i.productId}:${i.quantity}`).join(",")}#${reloadKey}`;
+
+  // If the customer comes back from the payment page with the Back button, unlock the button
+  useEffect(() => {
+    const onShow = (event: PageTransitionEvent) => {
+      if (event.persisted) {
+        setRedirecting(false);
+        setPlacing(false);
+      }
+    };
+    window.addEventListener("pageshow", onShow);
+    return () => window.removeEventListener("pageshow", onShow);
+  }, []);
 
   // Ask the server for the verified prices when the checkout step opens
   useEffect(() => {
@@ -147,21 +163,30 @@ export default function CheckoutFlow() {
   };
 
   const placeOrder = async () => {
-    if (placing || !quote || issues.length > 0) return;
+    if (placing || redirecting || !quote || issues.length > 0) return;
 
     setPlacing(true);
+    const delivery = {
+      name: nameValue.trim(),
+      phone: phone.trim(),
+      address: address.trim(),
+    };
+
     try {
+      if (paymentMethod === "online") {
+        // The server keeps the stock aside and returns the SSLCommerz payment page address
+        const result = await apiFetch<{ tranId: string; gatewayUrl: string }>(
+          "/api/payments/init",
+          { method: "POST", body: { items: payloadItems, delivery } }
+        );
+        setRedirecting(true);
+        window.location.assign(result.gatewayUrl);
+        return;
+      }
+
       await apiFetch<{ message: string; orders: Order[] }>("/api/orders", {
         method: "POST",
-        body: {
-          items: payloadItems,
-          delivery: {
-            name: nameValue.trim(),
-            phone: phone.trim(),
-            address: address.trim(),
-          },
-          paymentMethod: "cod",
-        },
+        body: { items: payloadItems, delivery, paymentMethod: "cod" },
       });
 
       setDone(true);
@@ -184,6 +209,8 @@ export default function CheckoutFlow() {
       setPlacing(false);
     }
   };
+
+  const busy = placing || redirecting;
 
   if (!ready) {
     return (
@@ -225,6 +252,11 @@ export default function CheckoutFlow() {
       </>
     );
   }
+
+  const optionClass = (active: boolean) =>
+    `flex cursor-pointer items-start gap-3 rounded-xl border-2 p-4 transition ${
+      active ? "border-green-600 bg-green-50" : "border-gray-200 bg-white hover:border-green-300"
+    }`;
 
   return (
     <>
@@ -342,7 +374,8 @@ export default function CheckoutFlow() {
                 </h2>
                 <button
                   onClick={() => setStep(1)}
-                  className="text-sm font-semibold text-green-700 hover:underline"
+                  disabled={busy}
+                  className="text-sm font-semibold text-green-700 hover:underline disabled:opacity-50"
                 >
                   Edit
                 </button>
@@ -356,8 +389,15 @@ export default function CheckoutFlow() {
             <div className="rounded-2xl border border-green-100 bg-white p-5 shadow-sm">
               <h2 className="text-base font-bold text-gray-900">Payment Method</h2>
               <div className="mt-3 space-y-3">
-                <label className="flex cursor-pointer items-start gap-3 rounded-xl border-2 border-green-600 bg-green-50 p-4">
-                  <input type="radio" checked readOnly className="mt-1 h-4 w-4 accent-green-700" />
+                <label className={optionClass(paymentMethod === "cod")}>
+                  <input
+                    type="radio"
+                    name="paymentMethod"
+                    checked={paymentMethod === "cod"}
+                    onChange={() => setPaymentMethod("cod")}
+                    disabled={busy}
+                    className="mt-1 h-4 w-4 accent-green-700"
+                  />
                   <span>
                     <span className="flex items-center gap-2 font-semibold text-gray-900">
                       <Banknote className="h-5 w-5 text-green-700" />
@@ -369,22 +409,37 @@ export default function CheckoutFlow() {
                   </span>
                 </label>
 
-                <label className="flex cursor-not-allowed items-start gap-3 rounded-xl border border-gray-200 bg-gray-50 p-4 opacity-70">
-                  <input type="radio" disabled className="mt-1 h-4 w-4" />
+                <label className={optionClass(paymentMethod === "online")}>
+                  <input
+                    type="radio"
+                    name="paymentMethod"
+                    checked={paymentMethod === "online"}
+                    onChange={() => setPaymentMethod("online")}
+                    disabled={busy}
+                    className="mt-1 h-4 w-4 accent-green-700"
+                  />
                   <span>
-                    <span className="flex items-center gap-2 font-semibold text-gray-700">
-                      <CreditCard className="h-5 w-5" />
+                    <span className="flex items-center gap-2 font-semibold text-gray-900">
+                      <CreditCard className="h-5 w-5 text-green-700" />
                       Online Payment
-                      <span className="rounded-full bg-gray-200 px-2 py-0.5 text-xs font-semibold text-gray-600">
-                        Coming soon
+                      <span className="rounded-full bg-green-100 px-2 py-0.5 text-xs font-semibold text-green-800">
+                        SSLCommerz
                       </span>
                     </span>
-                    <span className="mt-0.5 block text-sm text-gray-500">
-                      Pay securely by card or mobile banking.
+                    <span className="mt-0.5 block text-sm text-gray-600">
+                      Pay securely with card, mobile banking or net banking.
                     </span>
                   </span>
                 </label>
               </div>
+
+              {paymentMethod === "online" && (
+                <p className="mt-3 flex items-start gap-2 rounded-xl bg-green-50 p-3 text-xs text-green-900">
+                  <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
+                  You will be taken to the secure SSLCommerz page. Your cart stays safe if you
+                  cancel or the payment fails.
+                </p>
+              )}
             </div>
 
             {/* Problems found in the cart */}
@@ -528,19 +583,28 @@ export default function CheckoutFlow() {
 
             <button
               onClick={placeOrder}
-              disabled={placing || !quote || issues.length > 0}
+              disabled={busy || !quote || issues.length > 0}
               className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-green-700 px-5 py-3 text-sm font-bold text-white transition hover:bg-green-800 active:scale-95 disabled:cursor-not-allowed disabled:bg-gray-300 disabled:active:scale-100"
             >
-              {placing ? (
+              {redirecting ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  Placing order...
+                  Opening the payment page...
                 </>
+              ) : placing ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  {paymentMethod === "online" ? "Preparing payment..." : "Placing order..."}
+                </>
+              ) : paymentMethod === "online" ? (
+                `Pay ${quote ? formatPrice(quote.summary.total) : ""} with SSLCommerz`
               ) : (
                 "Place Order"
               )}
             </button>
-            <p className="mt-3 text-center text-xs text-gray-500">Payment: Cash on Delivery</p>
+            <p className="mt-3 text-center text-xs text-gray-500">
+              Payment: {paymentMethod === "online" ? "Online Payment (SSLCommerz)" : "Cash on Delivery"}
+            </p>
           </aside>
         </div>
       )}
