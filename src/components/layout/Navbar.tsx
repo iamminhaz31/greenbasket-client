@@ -30,6 +30,9 @@ export default function Navbar() {
 
   const user = session?.user;
 
+  // Managers and admins do not shop, so only visitors and customers see the cart
+  const showCart = isPending || !user || user.role === "customer";
+
   const links = [
     { href: "/", label: "Home" },
     { href: "/shop", label: "Shop" },
@@ -105,18 +108,20 @@ export default function Navbar() {
         {/* Right side */}
         <div className="flex items-center gap-2 sm:gap-3">
           {/* Cart */}
-          <Link
-            href={cartHref}
-            aria-label="Open cart"
-            className="relative flex h-10 w-10 items-center justify-center rounded-full text-gray-700 transition hover:bg-green-50 hover:text-green-700"
-          >
-            <ShoppingCart className="h-5 w-5" />
-            {count > 0 && (
-              <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-orange-600 px-1 text-[11px] font-bold text-white">
-                {count > 99 ? "99+" : count}
-              </span>
-            )}
-          </Link>
+          {showCart && (
+            <Link
+              href={cartHref}
+              aria-label="Open cart"
+              className="relative flex h-10 w-10 items-center justify-center rounded-full text-gray-700 transition hover:bg-green-50 hover:text-green-700"
+            >
+              <ShoppingCart className="h-5 w-5" />
+              {count > 0 && (
+                <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-orange-600 px-1 text-[11px] font-bold text-white">
+                  {count > 99 ? "99+" : count}
+                </span>
+              )}
+            </Link>
+          )}
 
           {/* Desktop auth area */}
           <div className="hidden md:block">
