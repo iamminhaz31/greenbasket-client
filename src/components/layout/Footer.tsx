@@ -144,7 +144,7 @@ export default function Footer() {
 
         <div className="mt-12 flex flex-col items-center justify-between gap-3 border-t border-green-900 pt-6 text-xs text-green-300 sm:flex-row">
           <p>&copy; {new Date().getFullYear()} GreenBasket. All rights reserved.</p>
-          <p>Cash on Delivery and secure online payment available.</p>
+          <div className="flex items-center gap-4"><Link href="/privacy" className="transition hover:text-white">Privacy Policy</Link><Link href="/terms" className="transition hover:text-white">Terms of Service</Link></div>
         </div>
       </div>
     </footer>
