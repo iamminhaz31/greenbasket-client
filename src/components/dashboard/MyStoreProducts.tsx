@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import toast from "react-hot-toast";
 import { AlertTriangle, Loader2, Package, Pencil, Plus, Search, Trash2 } from "lucide-react";
@@ -41,20 +41,22 @@ function StockBadge({ stock }: { stock: number }) {
 }
 
 export default function MyStoreProducts() {
-  const [products, setProducts] = useState<Product[]>([]);
-  const [pagination, setPagination] = useState<PaginationType | null>(null);
-  const [store, setStore] = useState<Store | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-
+  const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [category, setCategory] = useState("");
   const [status, setStatus] = useState("");
-  const [page, setPage] = useState(1);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  const [data, setData] = useState<ListResponse | null>(null);
+  const [settled, setSettled] = useState<{ key: string; error: string } | null>(null);
 
   const [deleteTarget, setDeleteTarget] = useState<Product | null>(null);
   const [deleting, setDeleting] = useState(false);
+
+  const requestKey = `${page}|${debouncedSearch}|${category}|${status}|${reloadKey}`;
+  const loading = settled?.key !== requestKey;
+  const error = !loading ? (settled?.error ?? "") : "";
 
   // Wait a moment after typing before searching
   useEffect(() => {
@@ -65,31 +67,37 @@ export default function MyStoreProducts() {
     return () => clearTimeout(timer);
   }, [search]);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError("");
-    try {
-      const params = new URLSearchParams({ page: String(page), limit: "10" });
-      if (debouncedSearch) params.set("search", debouncedSearch);
-      if (category) params.set("category", category);
-      if (status) params.set("status", status);
-
-      const data = await apiFetch<ListResponse>(`/api/manager/products?${params}`);
-      setProducts(data.products);
-      setPagination(data.pagination);
-      setStore(data.store);
-    } catch (err) {
-      setError(
-        err instanceof ApiError ? err.message : "Could not load your products. Please try again."
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, [page, debouncedSearch, category, status]);
-
   useEffect(() => {
-    load();
-  }, [load]);
+    const controller = new AbortController();
+    const key = `${page}|${debouncedSearch}|${category}|${status}|${reloadKey}`;
+    const params = new URLSearchParams({ page: String(page), limit: "10" });
+    if (debouncedSearch) params.set("search", debouncedSearch);
+    if (category) params.set("category", category);
+    if (status) params.set("status", status);
+
+    apiFetch<ListResponse>(`/api/manager/products?${params}`, { signal: controller.signal })
+      .then((result) => {
+        if (controller.signal.aborted) return;
+        setData(result);
+        setSettled({ key, error: "" });
+      })
+      .catch((err) => {
+        if (controller.signal.aborted) return;
+        setSettled({
+          key,
+          error:
+            err instanceof ApiError
+              ? err.message
+              : "Could not load your products. Please try again.",
+        });
+      });
+
+    return () => controller.abort();
+  }, [page, debouncedSearch, category, status, reloadKey]);
+
+  const products = data?.products ?? [];
+  const pagination = data?.pagination;
+  const store = data?.store;
 
   const handleDelete = async () => {
     if (!deleteTarget) return;
@@ -100,11 +108,8 @@ export default function MyStoreProducts() {
       setDeleteTarget(null);
 
       // Go back one page if the last item of this page was deleted
-      if (products.length === 1 && page > 1) {
-        setPage(page - 1);
-      } else {
-        await load();
-      }
+      if (products.length === 1 && page > 1) setPage(page - 1);
+      else setReloadKey((value) => value + 1);
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Could not delete the product.");
     } finally {
@@ -184,7 +189,7 @@ export default function MyStoreProducts() {
           <AlertTriangle className="mx-auto h-8 w-8 text-red-500" />
           <p className="mt-2 text-sm font-medium text-red-700">{error}</p>
           <button
-            onClick={load}
+            onClick={() => setReloadKey((value) => value + 1)}
             className="mt-4 rounded-xl bg-red-600 px-5 py-2 text-sm font-semibold text-white hover:bg-red-700"
           >
             Try again
@@ -193,7 +198,7 @@ export default function MyStoreProducts() {
       )}
 
       {/* Loading skeleton */}
-      {!error && loading && products.length === 0 && (
+      {!error && loading && !data && (
         <div className="space-y-3 rounded-2xl border border-green-100 bg-white p-4">
           {Array.from({ length: 5 }).map((_, i) => (
             <div key={i} className="flex items-center gap-4">
@@ -316,7 +321,7 @@ export default function MyStoreProducts() {
         </div>
       )}
 
-      {pagination && (
+      {pagination && !error && (
         <Pagination
           page={pagination.page}
           totalPages={pagination.totalPages}
