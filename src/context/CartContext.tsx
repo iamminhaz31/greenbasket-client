@@ -34,46 +34,57 @@ type CartContextValue = {
   clearCart: () => void;
 };
 
+// The cart together with the key of the user it belongs to
+type CartState = { key: string | null; items: CartItem[] };
+
 const CartContext = createContext<CartContextValue | null>(null);
+
+// One shared empty list, so an empty cart does not change on every render
+const NO_ITEMS: CartItem[] = [];
+
+function readCart(key: string): CartItem[] {
+  try {
+    const raw = localStorage.getItem(key);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? (parsed as CartItem[]) : [];
+  } catch {
+    return [];
+  }
+}
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const { data: session } = useSession();
   const userId = session?.user?.id;
   const storageKey = userId ? `greenbasket_cart_${userId}` : null;
 
-  const [items, setItems] = useState<CartItem[]>([]);
-  const [loadedKey, setLoadedKey] = useState<string | null>(null);
+  const [state, setState] = useState<CartState>({ key: null, items: [] });
 
-  // Load the cart of the logged-in user
-  useEffect(() => {
-    if (!storageKey) {
-      setItems([]);
-      setLoadedKey(null);
-      return;
-    }
-    try {
-      const raw = localStorage.getItem(storageKey);
-      setItems(raw ? (JSON.parse(raw) as CartItem[]) : []);
-    } catch {
-      setItems([]);
-    }
-    setLoadedKey(storageKey);
-  }, [storageKey]);
+  // When a user logs in or out, the matching saved cart is loaded.
+  // React allows this while rendering, so no effect is needed.
+  if (state.key !== storageKey) {
+    setState({ key: storageKey, items: storageKey ? readCart(storageKey) : [] });
+  }
 
-  // Save after every change (only after this user's cart was loaded)
+  const items = state.key === storageKey ? state.items : NO_ITEMS;
+
+  // Save after every change
   useEffect(() => {
-    if (!storageKey || loadedKey !== storageKey) return;
+    if (!storageKey || state.key !== storageKey) return;
     try {
-      localStorage.setItem(storageKey, JSON.stringify(items));
+      localStorage.setItem(storageKey, JSON.stringify(state.items));
     } catch {
       // Storage can be full or blocked; the cart still works in memory
     }
-  }, [items, storageKey, loadedKey]);
+  }, [state, storageKey]);
+
+  const update = useCallback((change: (current: CartItem[]) => CartItem[]) => {
+    setState((prev) => ({ ...prev, items: change(prev.items) }));
+  }, []);
 
   const addItem = useCallback(
     (item: Omit<CartItem, "quantity">, quantity = 1) => {
       if (item.stock < 1) return;
-      setItems((prev) => {
+      update((prev) => {
         const existing = prev.find((i) => i.productId === item.productId);
         if (existing) {
           return prev.map((i) =>
@@ -89,39 +100,48 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         return [...prev, { ...item, quantity: Math.min(quantity, item.stock) }];
       });
     },
-    []
+    [update]
   );
 
-  const updateQuantity = useCallback((productId: string, quantity: number) => {
-    setItems((prev) =>
-      prev.map((i) =>
-        i.productId === productId
-          ? { ...i, quantity: Math.max(1, Math.min(quantity, i.stock)) }
-          : i
-      )
-    );
-  }, []);
+  const updateQuantity = useCallback(
+    (productId: string, quantity: number) => {
+      update((prev) =>
+        prev.map((i) =>
+          i.productId === productId
+            ? { ...i, quantity: Math.max(1, Math.min(quantity, i.stock)) }
+            : i
+        )
+      );
+    },
+    [update]
+  );
 
-  const removeItem = useCallback((productId: string) => {
-    setItems((prev) => prev.filter((i) => i.productId !== productId));
-  }, []);
+  const removeItem = useCallback(
+    (productId: string) => {
+      update((prev) => prev.filter((i) => i.productId !== productId));
+    },
+    [update]
+  );
 
   // Used when the server says a product has less stock than the cart expects
-  const applyAvailability = useCallback((productId: string, available: number) => {
-    setItems((prev) =>
-      available <= 0
-        ? prev.filter((i) => i.productId !== productId)
-        : prev.map((i) =>
-            i.productId === productId
-              ? { ...i, stock: available, quantity: Math.min(i.quantity, available) }
-              : i
-          )
-    );
-  }, []);
+  const applyAvailability = useCallback(
+    (productId: string, available: number) => {
+      update((prev) =>
+        available <= 0
+          ? prev.filter((i) => i.productId !== productId)
+          : prev.map((i) =>
+              i.productId === productId
+                ? { ...i, stock: available, quantity: Math.min(i.quantity, available) }
+                : i
+            )
+      );
+    },
+    [update]
+  );
 
-  const clearCart = useCallback(() => setItems([]), []);
+  const clearCart = useCallback(() => update(() => []), [update]);
 
-  const ready = Boolean(storageKey) && loadedKey === storageKey;
+  const ready = Boolean(storageKey);
 
   const value = useMemo<CartContextValue>(
     () => ({
