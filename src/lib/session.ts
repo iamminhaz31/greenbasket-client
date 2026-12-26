@@ -2,8 +2,23 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "./auth";
 
+// Reads the login of the current visitor from the database.
+// A sleeping database connection sometimes fails the first time, so it is tried once more.
 export async function getSession() {
-  return auth.api.getSession({ headers: await headers() });
+  const requestHeaders = await headers();
+
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      return await auth.api.getSession({ headers: requestHeaders });
+    } catch (error) {
+      // This line shows the real reason in the Vercel logs (search for "[session]")
+      console.error(`[session] getSession failed on attempt ${attempt}:`, error);
+      if (attempt === 2) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 400));
+    }
+  }
+
+  return null;
 }
 
 // Sends visitors who are not logged in to the login page
