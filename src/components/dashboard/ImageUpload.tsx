@@ -4,14 +4,61 @@ import { useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { ImagePlus, Loader2, X } from "lucide-react";
 
-const MAX_SIZE = 4 * 1024 * 1024;
+// The picture the manager picks can be big, it is made smaller before it is uploaded
+const MAX_PICKED_SIZE = 15 * 1024 * 1024;
 const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+const MAX_SIDE = 1000; // the longest side in pixels
+const QUALITY = 0.82;
 
 type ImageUploadProps = {
   value: string;
   onChange: (url: string) => void;
   error?: string;
 };
+
+function formatSize(bytes: number) {
+  return bytes >= 1024 * 1024
+    ? `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+    : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
+function canvasToBlob(canvas: HTMLCanvasElement, type: string) {
+  return new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, QUALITY));
+}
+
+// Makes the picture smaller (size and weight) inside the browser
+async function shrinkImage(file: File): Promise<File> {
+  const bitmap = await createImageBitmap(file);
+
+  const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
+  const width = Math.max(1, Math.round(bitmap.width * scale));
+  const height = Math.max(1, Math.round(bitmap.height * scale));
+
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+
+  const context = canvas.getContext("2d");
+  if (!context) {
+    bitmap.close();
+    throw new Error("Canvas is not available");
+  }
+
+  // A white background, so transparent pictures do not turn black
+  context.fillStyle = "#ffffff";
+  context.fillRect(0, 0, width, height);
+  context.drawImage(bitmap, 0, 0, width, height);
+  bitmap.close();
+
+  // WebP is the smallest. Some old browsers cannot make it, so JPEG is the backup.
+  let blob = await canvasToBlob(canvas, "image/webp");
+  if (!blob || blob.type !== "image/webp") blob = await canvasToBlob(canvas, "image/jpeg");
+  if (!blob) throw new Error("Could not make the image smaller");
+
+  const extension = blob.type === "image/webp" ? "webp" : "jpg";
+  const name = file.name.replace(/\.[^.]+$/, "") || "product";
+  return new File([blob], `${name}.${extension}`, { type: blob.type });
+}
 
 export default function ImageUpload({ value, onChange, error }: ImageUploadProps) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -24,15 +71,26 @@ export default function ImageUpload({ value, onChange, error }: ImageUploadProps
       toast.error("Please choose a JPG, PNG, WEBP or GIF image");
       return;
     }
-    if (file.size > MAX_SIZE) {
-      toast.error("Image must be smaller than 4 MB");
+    if (file.size > MAX_PICKED_SIZE) {
+      toast.error("Image must be smaller than 15 MB");
       return;
     }
 
     setUploading(true);
     try {
+      let toUpload = file;
+      try {
+        toUpload = await shrinkImage(file);
+      } catch {
+        // If shrinking is not possible, a small original can still be uploaded
+        if (file.size > 4 * 1024 * 1024) {
+          toast.error("Could not prepare this image. Please choose a smaller one.");
+          return;
+        }
+      }
+
       const formData = new FormData();
-      formData.append("image", file);
+      formData.append("image", toUpload);
 
       const response = await fetch("/api/upload", { method: "POST", body: formData });
       const data = await response.json().catch(() => null);
@@ -43,7 +101,11 @@ export default function ImageUpload({ value, onChange, error }: ImageUploadProps
       }
 
       onChange(data.url);
-      toast.success("Image uploaded");
+      toast.success(
+        toUpload === file
+          ? "Image uploaded"
+          : `Image uploaded (${formatSize(file.size)} reduced to ${formatSize(toUpload.size)})`
+      );
     } catch {
       toast.error("Image upload failed. Please check your connection.");
     } finally {
@@ -107,7 +169,9 @@ export default function ImageUpload({ value, onChange, error }: ImageUploadProps
           <span className="text-sm font-semibold text-gray-700">
             {uploading ? "Uploading..." : "Click to upload an image"}
           </span>
-          <span className="text-xs text-gray-500">JPG, PNG, WEBP or GIF, up to 4 MB</span>
+          <span className="text-xs text-gray-500">
+            JPG, PNG, WEBP or GIF. Large pictures are made smaller automatically.
+          </span>
         </button>
       )}
 
